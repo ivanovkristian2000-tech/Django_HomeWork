@@ -1,12 +1,19 @@
 from django.utils import timezone
+from django.db.models.functions import ExtractWeekDay
 from django.db.models import Count
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.pagination import PageNumberPagination
 
 from .models import Task, SubTask
-from .serializers import TaskSerializer, SubTaskSerializer, SubTaskCreateSerializer
+from .serializers import (
+    TaskSerializer,
+    SubTaskSerializer,
+    SubTaskCreateSerializer,
+
+)
 
 
 @api_view(['POST'])
@@ -52,20 +59,46 @@ def get_task_statistics(request):
     })
 
 
-class SubTaskListCreateView(APIView):
+class SubTaskListCreateView(APIView, PageNumberPagination):
 
-    def get(self, request, *args, **kwargs):
-        subtasks = SubTask.objects.all()
-        serializer = SubTaskSerializer(subtasks, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+    page_size = 5
 
-    def post(self, request, *args, **kwargs):
-        serializer = SubTaskSerializer(data=request.data)
+    def get(self, request):
+        subtasks = SubTask.objects.all().order_by('-created_at')
+
+        task_title = request.query_params.get('task_title')
+        subtask_status = request.query_params.get('status')
+
+        if task_title:
+            subtasks = subtasks.filter(task__title=task_title)
+
+        if subtask_status:
+            subtasks = subtasks.filter(status=subtask_status)
+
+        results = self.paginate_queryset(
+            subtasks,
+            request,
+            view=self
+        )
+
+        serializer = SubTaskSerializer(results, many=True)
+
+        return self.get_paginated_response(serializer.data)
+
+    def post(self, request):
+        serializer = SubTaskCreateSerializer(data=request.data)
+
         if serializer.is_valid():
             serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            return Response(
+                serializer.data,
+                status=status.HTTP_201_CREATED
+            )
 
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
 
 class SubTaskDetailUpdateDeleteView(APIView):
@@ -99,10 +132,35 @@ class SubTaskDetailUpdateDeleteView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class TaskListByWeekdayView(APIView):
 
+    def get(self, request):
+        tasks = Task.objects.all()
 
+        weekday = request.query_params.get('weekday')
 
+        weekdays = {
+            'воскресенье': 1,
+            'понедельник': 2,
+            'вторник': 3,
+            'среда': 4,
+            'четверг': 5,
+            'пятница': 6,
+            'суббота': 7,
+        }
 
+        if weekday:
+            weekday_number = weekdays.get(weekday.lower())
 
+            if weekday_number is None:
+                return Response(
+                    {'error': 'Некорректный день недели'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
+            tasks = tasks.annotate(
+                weekday=ExtractWeekDay('deadline')
+            ).filter(weekday=weekday_number)
 
+        serializer = TaskSerializer(tasks, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
