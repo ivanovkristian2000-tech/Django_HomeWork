@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'apps.homework_02.apps.Homework02Config',
 
     'rest_framework',
+    'django_filters',
 ]
 
 MIDDLEWARE = [

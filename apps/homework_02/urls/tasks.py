@@ -1,32 +1,30 @@
 from django.urls import path
 
 from apps.homework_02.views import (
-    post_task,
-    get_task_list,
-    get_tasks,
-    get_task_statistics,
-    TaskListByWeekdayView,
+    TaskListCreateView,
+    TaskDetailUpdateDeleteView,
     SubTaskListCreateView,
     SubTaskDetailUpdateDeleteView,
+    get_task_statistics,
 )
 
 
 urlpatterns = [
     path(
         'addtask/',
-        post_task,
+        TaskListCreateView.as_view(),
         name='post_task'
     ),
 
     path(
         'tasks/',
-        TaskListByWeekdayView.as_view(),
+        TaskListCreateView.as_view(),
         name='task-list-by-weekday'
     ),
 
     path(
         'task/<int:pk>/',
-        get_tasks,
+        TaskDetailUpdateDeleteView.as_view(),
         name='get_tasks'
     ),
 
@@ -48,5 +46,3 @@ urlpatterns = [
         name='subtask-detail-update-delete'
     ),
 ]
-
-
