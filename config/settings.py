@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'django_filters',
     'drf_yasg',
+    'rest_framework_simplejwt.token_blacklist',
 ]
 
 MIDDLEWARE = [
@@ -161,7 +162,7 @@ REST_FRAMEWORK = {
         'apps.homework_02.pagination.CustomCursorPagination',
 
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    'apps.homework_02.authentication.CookieJWTAuthentication',
     ],
 
     'DEFAULT_PERMISSION_CLASSES': [
@@ -173,6 +174,10 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+
+    'AUTH_TOKEN_CLASSES': (
+        'apps.homework_02.tokens.BlacklistAccessToken',
+    ),
 }
 
 

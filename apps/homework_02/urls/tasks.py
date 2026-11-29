@@ -18,6 +18,10 @@ from apps.homework_02.views import (
     get_task_statistics,
     CategoryViewSet,
     MyTasksView,
+    RegisterView,
+    LoginView,
+    RefreshView,
+    LogoutView,
 
 )
 
@@ -95,6 +99,14 @@ urlpatterns = [
         schema_view.with_ui('redoc', cache_timeout=0),
         name='redoc'
     ),
+    path(
+        'register/',
+        RegisterView.as_view(),
+        name='register'
+    ),
+    path('login/', LoginView.as_view(), name='login'),
+    path('refresh/', RefreshView.as_view(), name='refresh'),
+    path('logout/', LogoutView.as_view(), name='logout'),
 ]
 router = DefaultRouter()
 router.register('categories', CategoryViewSet)

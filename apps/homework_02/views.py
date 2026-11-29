@@ -3,16 +3,32 @@ from django.db.models.functions import ExtractWeekDay
 from django.db.models import Count
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny
+from django.conf import settings
+from django.middleware.csrf import get_token
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
+
 from .models import Category
 from .serializers import CategoryCreateSerializer
 
 from django_filters.rest_framework import DjangoFilterBackend
+
 
 from rest_framework import generics, filters
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.views import APIView
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError, InvalidToken
+
+from .tokens import BlacklistAccessToken
 
 from .permissions import IsOwnerOrReadOnly
 from .models import Task, SubTask
@@ -21,6 +37,7 @@ from .serializers import (
     TaskDetailSerializer,
     SubTaskSerializer,
     SubTaskCreateSerializer,
+    RegisterSerializer,
 )
 
 
@@ -165,3 +182,127 @@ class MyTasksView(generics.ListAPIView):
             return Task.objects.none()
 
         return Task.objects.filter(owner=self.request.user)
+
+
+class RegisterView(generics.CreateAPIView):
+    serializer_class = RegisterSerializer
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+
+def set_token_cookie(response, name, token, lifetime):
+    response.set_cookie(
+        key=name,
+        value=token,
+        max_age=int(lifetime.total_seconds()),
+        httponly=True,
+        secure=not settings.DEBUG,
+        samesite='Lax',
+    )
+
+
+def blacklist_access(raw_token):
+    if raw_token:
+        try:
+            BlacklistAccessToken(raw_token).blacklist()
+        except TokenError:
+            pass
+
+
+@method_decorator(csrf_protect, name='dispatch')
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return Response({
+            'csrf_token': get_token(request._request)
+        })
+
+    def post(self, request):
+        serializer = TokenObtainPairSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        tokens = serializer.validated_data
+
+        response = Response({
+            'message': 'Login successful'
+        })
+
+        set_token_cookie(
+            response,
+            'access_token',
+            tokens['access'],
+            settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']
+        )
+
+        set_token_cookie(
+            response,
+            'refresh_token',
+            tokens['refresh'],
+            settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME']
+        )
+
+        return response
+
+
+@method_decorator(csrf_protect, name='dispatch')
+class RefreshView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = TokenRefreshSerializer(
+            data={
+                'refresh': request.COOKIES.get('refresh_token')
+            }
+        )
+
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as error:
+            raise InvalidToken(str(error))
+
+        blacklist_access(request.COOKIES.get('access_token'))
+
+        response = Response({
+            'message': 'Token refreshed'
+        })
+
+        set_token_cookie(
+            response,
+            'access_token',
+            serializer.validated_data['access'],
+            settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']
+        )
+
+        return response
+
+
+@method_decorator(csrf_protect, name='dispatch')
+class LogoutView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        refresh = request.COOKIES.get('refresh_token')
+
+        if refresh:
+            try:
+                RefreshToken(refresh).blacklist()
+            except TokenError:
+                pass
+
+        blacklist_access(request.COOKIES.get('access_token'))
+
+        response = Response({
+            'message': 'Logout successful'
+        })
+
+        response.delete_cookie('access_token')
+        response.delete_cookie('refresh_token')
+
+        return response
