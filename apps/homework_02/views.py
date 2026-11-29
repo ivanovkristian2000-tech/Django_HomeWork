@@ -12,8 +12,9 @@ from rest_framework import generics, filters
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
 
-
+from .permissions import IsOwnerOrReadOnly
 from .models import Task, SubTask
 from .serializers import (
     TaskCreateSerializer,
@@ -21,9 +22,6 @@ from .serializers import (
     SubTaskSerializer,
     SubTaskCreateSerializer,
 )
-
-
-
 
 
 class TaskListCreateView(generics.ListCreateAPIView):
@@ -40,6 +38,9 @@ class TaskListCreateView(generics.ListCreateAPIView):
     search_fields = ['title', 'description']
     ordering_fields = ['created_at']
     ordering = ['-created_at']
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -68,13 +69,13 @@ class TaskListCreateView(generics.ListCreateAPIView):
                 weekday=ExtractWeekDay('deadline')
             ).filter(weekday=weekday_number)
 
+
         return queryset
 
 
-class TaskDetailUpdateDeleteView(
-    generics.RetrieveUpdateDestroyAPIView
-):
+class TaskDetailUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Task.objects.all()
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
 
     def get_serializer_class(self):
         if self.request.method == 'GET':
@@ -97,6 +98,9 @@ class SubTaskListCreateView(generics.ListCreateAPIView):
     ordering_fields = ['created_at']
     ordering = ['-created_at']
 
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
+
     def get_serializer_class(self):
         if self.request.method == 'POST':
             return SubTaskCreateSerializer
@@ -114,11 +118,10 @@ class SubTaskListCreateView(generics.ListCreateAPIView):
         return queryset
 
 
-class SubTaskDetailUpdateDeleteView(
-    generics.RetrieveUpdateDestroyAPIView
-):
+class SubTaskDetailUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
     queryset = SubTask.objects.all()
     serializer_class = SubTaskCreateSerializer
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
 
 
 @api_view(['GET'])
@@ -151,3 +154,14 @@ class CategoryViewSet(ModelViewSet):
         return Response({
             'count_tasks': category.tasks.count()
         })
+
+
+class MyTasksView(generics.ListAPIView):
+    queryset = Task.objects.none()
+    serializer_class = TaskCreateSerializer
+
+    def get_queryset(self):
+        if not self.request.user.is_authenticated:
+            return Task.objects.none()
+
+        return Task.objects.filter(owner=self.request.user)

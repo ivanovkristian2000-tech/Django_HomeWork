@@ -1,6 +1,7 @@
 from django.utils import timezone
 from django.db import models
 from django.db.models import UniqueConstraint
+from django.conf import settings
 
 
 class Status(models.TextChoices):
@@ -18,6 +19,7 @@ class Task(models.Model):
     status = models.CharField(max_length=20, choices=Status, default=Status.NEW)
     deadline = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name='tasks')
 
     def __str__(self):
         return f'{self.title}'
@@ -38,6 +40,7 @@ class SubTask(models.Model):
     status = models.CharField(max_length=20, choices=Status, default=Status.NEW)
     deadline = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name='subtasks')
 
     def __str__(self):
         return f'{self.title}'
