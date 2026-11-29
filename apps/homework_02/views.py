@@ -1,6 +1,10 @@
 from django.utils import timezone
 from django.db.models.functions import ExtractWeekDay
 from django.db.models import Count
+from rest_framework.viewsets import ModelViewSet
+from rest_framework.decorators import action
+from .models import Category
+from .serializers import CategoryCreateSerializer
 
 from django_filters.rest_framework import DjangoFilterBackend
 
@@ -134,3 +138,16 @@ def get_task_statistics(request):
         'status_count': status_count,
         'overdue_count': overdue_count,
     })
+
+
+class CategoryViewSet(ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategoryCreateSerializer
+
+    @action(detail=True, methods=['get'])
+    def count_tasks(self, request, pk=None):
+        category = self.get_object()
+
+        return Response({
+            'count_tasks': category.tasks.count()
+        })

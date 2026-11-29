@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.db import models
 from django.db.models import UniqueConstraint
 
@@ -50,15 +51,36 @@ class SubTask(models.Model):
         ]
 
 
+class CategoryManager(models.Manager):
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_deleted=False)
+
+
 class Category(models.Model):
     name = models.CharField(max_length=50)
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+
+    objects = CategoryManager()
+
+    def delete(self, using=None, keep_parents=False):
+        self.is_deleted = True
+        self.deleted_at = timezone.now()
+        self.save(
+            using=using,
+            update_fields=['is_deleted', 'deleted_at']
+        )
 
     def __str__(self):
-        return f'{self.name}'
+        return self.name
 
     class Meta:
         db_table = 'task_manager_category'
         verbose_name = 'Category'
         constraints = [
-            UniqueConstraint(fields=['name'], name='unique_category_name')
+            UniqueConstraint(
+                fields=['name'],
+                name='unique_category_name'
+            )
         ]

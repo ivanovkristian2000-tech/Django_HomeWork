@@ -1,3 +1,4 @@
+from rest_framework.validators import UniqueValidator
 from django.utils import timezone
 from .models import Task, SubTask, Category
 from rest_framework import serializers
@@ -17,21 +18,17 @@ class SubTaskCreateSerializer(serializers.ModelSerializer):
 
 
 class CategoryCreateSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(
+        max_length=50,
+        validators=[
+            UniqueValidator(queryset=Category._base_manager.all())
+        ]
+    )
 
-    def create(self, validated_data):
-
-        if Category.objects.filter(name=validated_data['name']).exists():
-            raise serializers.ValidationError('Category already exists')
-
-        return super().create(validated_data)
-
-
-    def update(self, instance, validated_data):
-
-        if Category.objects.filter(name=validated_data['name']).exclude(pk=instance.pk).exists():
-            raise serializers.ValidationError('Category already exists')
-
-        return super().update(instance, validated_data)
+    class Meta:
+        model = Category
+        fields = '__all__'
+        read_only_fields = ['is_deleted', 'deleted_at']
 
 
 class SubTaskSerializer(serializers.ModelSerializer):
