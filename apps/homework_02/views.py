@@ -12,7 +12,7 @@ from rest_framework import generics, filters
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
-from rest_framework.pagination import PageNumberPagination
+
 
 from .models import Task, SubTask
 from .serializers import (
@@ -23,8 +23,7 @@ from .serializers import (
 )
 
 
-class SubTaskPagination(PageNumberPagination):
-    page_size = 5
+
 
 
 class TaskListCreateView(generics.ListCreateAPIView):
@@ -40,6 +39,7 @@ class TaskListCreateView(generics.ListCreateAPIView):
     filterset_fields = ['status', 'deadline']
     search_fields = ['title', 'description']
     ordering_fields = ['created_at']
+    ordering = ['-created_at']
 
     def get_queryset(self):
         queryset = super().get_queryset()
@@ -85,7 +85,6 @@ class TaskDetailUpdateDeleteView(
 
 class SubTaskListCreateView(generics.ListCreateAPIView):
     queryset = SubTask.objects.all()
-    pagination_class = SubTaskPagination
 
     filter_backends = [
         DjangoFilterBackend,
@@ -96,6 +95,7 @@ class SubTaskListCreateView(generics.ListCreateAPIView):
     filterset_fields = ['status', 'deadline']
     search_fields = ['title', 'description']
     ordering_fields = ['created_at']
+    ordering = ['-created_at']
 
     def get_serializer_class(self):
         if self.request.method == 'POST':
