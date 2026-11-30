@@ -228,3 +228,6 @@ LOGGING = {
         },
     },
 }
+
+
+DEFAULT_FROM_EMAIL = 'noreply@taskmanager.com'
